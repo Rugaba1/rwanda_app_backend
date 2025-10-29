@@ -1,0 +1,602 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             Int       @id @default(autoincrement())
+  firstName      String    @map("first_name") @db.VarChar(255)
+  middleName     String?   @map("middle_name") @db.VarChar(255)
+  lastName       String?   @map("last_name") @db.VarChar(255)
+  dob            DateTime  @db.Date
+  phoneNumber    String    @unique @map("phone_number") @db.VarChar(20)
+  isActive       Boolean   @default(false) @map("is_active")
+  roleId         Int       @map("role")
+  profilePicture String?   @map("profile_picture") @db.VarChar(255)
+  email          String    @unique @db.VarChar(255)
+  lastLogin      DateTime? @map("last_login")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  password       String    @db.Text
+  languageId     Int       @map("language")
+  timezoneId     Int       @map("userTimezone")  @default(1)
+
+  role                    UserRole              @relation(fields: [roleId], references: [id])
+  language                Language              @relation(fields: [languageId], references: [id])
+  addresses               Address[]
+  devices                 Device[]
+  sessions                Session[]
+  userSubscription        UserSubscription?
+  userPermissions         UserPermission[]
+  userTimezone            UserTimezone?
+  pdfFiles                PdfFile[]
+  readingSessions         ReadingSession[]
+  testAttempts            TestAttempt[]
+  testResults             TestResult[]
+  userActivities          UserActivity[]
+  transactions            Transaction[]
+  bookmarks               Bookmark[]
+  notifications           UserNotification[]
+  ratings                 Rating[]
+  permission_logs         PermissionLogs[]
+  PrivacyConsent          PrivacyConsent[]
+  DataDeletionRequest     DataDeletionRequest[]
+  LoginAttempts           LoginAttempts[]
+
+  @@map("users")
+  PrivacyPolicyAcceptance PrivacyPolicyAcceptance[]
+  TermsOfServiceAcceptance TermsOfServiceAcceptance[]
+}
+
+model UserRole {
+  id          Int      @id @default(autoincrement())
+  roleName    String   @map("role_name") @db.VarChar(255)
+  description String   @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  users User[]
+
+  @@map("user_roles")
+}
+
+model Address {
+  id        Int      @id @default(autoincrement())
+  village   String   @db.VarChar(255)
+  cell      String   @db.VarChar(255)
+  sector    String   @db.VarChar(255)
+  district  String   @db.VarChar(255)
+  province  String   @db.VarChar(255)
+  userId    Int      @map("user")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("addresses")
+}
+
+model Device {
+  id              Int      @id @default(autoincrement())
+  physicalAddress String   @unique @map("physical_address") @db.VarChar(255)
+  manufacturer    String   @db.VarChar(255)
+  model           String   @db.VarChar(255)
+  name            String   @db.VarChar(255)
+  userId          Int      @map("user")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user          User            @relation(fields: [userId], references: [id])
+  sessions      Session[]
+  LoginAttempts LoginAttempts[]
+
+  @@map("devices")
+}
+
+model PermissionLogs {
+  id        Int      @id @default(autoincrement())
+  purpose   String   @db.VarChar(255)
+  granted   Boolean  @default(false) @map("granted")
+  name      String   @db.VarChar(255)
+  userId    Int      @map("user")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("permissionlogs")
+}
+
+model PrivacyConsent {
+  id            Int      @id @default(autoincrement())
+  policyVersion String   @db.VarChar(255)
+  accepted_at   DateTime @default(now()) @map("accepted_at")
+  ipAddress     String   @db.VarChar(255)
+  userId        Int      @map("user")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("privacyConsent")
+}
+
+model DataDeletionRequest {
+  id            Int      @id @default(autoincrement())
+  requestDate   DateTime @default(now()) @map("request_date")
+  complete_date DateTime @updatedAt @map("complete_date")
+  userId        Int      @map("user")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  user          User     @relation(fields: [userId], references: [id])
+
+  status      DataDeletionStatus @default(pending) // Add this enum
+  reason      String?            @db.Text          // Why user wants deletion
+  confirmedAt DateTime?          @map("confirmed_at") // When user confirmed
+  
+  @@map("DataDeletionRequests")
+}
+
+model LoginAttempts {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user")
+  attemptType String   @db.VarChar(255)
+  success     Boolean  @default(false)
+  ipAddress   String   @db.VarChar(255)
+  deviceId    Int      @map("device")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  user        User     @relation(fields: [userId], references: [id])
+  device      Device   @relation(fields: [deviceId], references: [id])
+
+  @@map("loginAttemps")
+}
+
+model Session {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user")
+  deviceId  Int       @map("device")
+  isSuspect Boolean   @default(false) @map("is_suspect")
+  startedAt DateTime  @map("started_at")
+  endedAt   DateTime? @map("ended_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  user   User   @relation(fields: [userId], references: [id])
+  device Device @relation(fields: [deviceId], references: [id])
+
+  @@map("sessions")
+}
+
+model SubscriptionPlan {
+  id        Int      @id @default(autoincrement())
+  planName  String   @unique @map("plan_name") @db.VarChar(255)
+  amount    Decimal  @db.Decimal(10, 2)
+  duration  Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  permissions       Permission[]
+  userSubscriptions UserSubscription[]
+  transactions      Transaction[]
+
+  @@map("subscription_plans")
+}
+
+model Permission {
+  id                 Int      @id @default(autoincrement())
+  permissionName     String   @unique @map("permission_name") @db.VarChar(255)
+  subscriptionPlanId Int      @map("subscription_plan")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  subscriptionPlan SubscriptionPlan @relation(fields: [subscriptionPlanId], references: [id])
+  userPermissions  UserPermission[]
+
+  @@map("permissions")
+}
+
+model UserSubscription {
+  id                 Int      @id @default(autoincrement())
+  userId             Int      @unique @map("user")
+  subscriptionPlanId Int      @map("subscription_plan")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  user             User             @relation(fields: [userId], references: [id])
+  subscriptionPlan SubscriptionPlan @relation(fields: [subscriptionPlanId], references: [id])
+
+  @@map("user_subscriptions")
+}
+
+model UserPermission {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user")
+  permissionId Int      @map("permission")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user       User       @relation(fields: [userId], references: [id])
+  permission Permission @relation(fields: [permissionId], references: [id])
+
+  @@map("user_permissions")
+}
+
+model Timezone {
+  id              Int      @id @default(autoincrement())
+  timezoneName    String   @map("timezone_name") @db.VarChar(255)
+  utcOffset       String   @map("utc_offset") @db.VarChar(10)
+  offsetInMinutes Int      @map("offset_in_minutes")
+  countryCode     String   @map("country_code") @db.Char(2)
+  countryName     String   @map("country_name") @db.VarChar(100)
+  region          String   @db.VarChar(100)
+  isDst           Boolean  @default(false) @map("is_dst")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  userTimezones UserTimezone[]
+
+  @@map("timezones")
+}
+
+model UserTimezone {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @unique @map("user")
+  timezoneId Int      @map("timezone")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user     User     @relation(fields: [userId], references: [id])
+  timezone Timezone @relation(fields: [timezoneId], references: [id])
+
+  @@map("user_timezones")
+}
+
+model PdfFile {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(255)
+  filePath    String   @map("file_path") @db.VarChar(255)
+  author      String   @db.VarChar(255)
+  totalPages  Int      @map("total_pages")
+  uploadedBy  Int      @map("uploaded_by")
+  uploadedAt  DateTime @map("uploaded_at")
+  description String   @db.Text
+  isPublic    Boolean  @default(true) @map("is_public")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  languageId  Int      @map("language")
+
+  uploader        User             @relation(fields: [uploadedBy], references: [id])
+  language        Language         @relation(fields: [languageId], references: [id])
+  readingSessions ReadingSession[]
+  questions       Question[]
+  bookmarks       Bookmark[]
+  ratings         Rating[]
+
+  @@map("pdf_files")
+}
+
+model ReadingSession {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @unique @map("user")
+  pdfId       Int      @map("pdf")
+  currentPage Int      @default(1) @map("current_page")
+  totalPages  Int      @map("total_pages")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user User    @relation(fields: [userId], references: [id])
+  pdf  PdfFile @relation(fields: [pdfId], references: [id])
+
+  @@map("reading_sessions")
+}
+
+model Question {
+  id           Int          @id @default(autoincrement())
+  pdfId        Int          @default(1) @map("pdf")
+  fromPage     Int          @default(1) @map("from_page")
+  toPage       Int          @default(1) @map("to_page")
+  questionText String       @map("question_text") @db.VarChar(255)
+  questionType QuestionType @default(mcq) @map("question_type")
+  imageUrl     String?      @map("image_url") @db.VarChar(255)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  pdf           PdfFile          @relation(fields: [pdfId], references: [id])
+  options       QuestionOption[]
+  testQuestions TestQuestion[]
+  testAnswers   TestAnswer[]
+
+  @@map("questions")
+}
+
+enum QuestionType {
+  mcq
+  true_false
+}
+
+model QuestionOption {
+  id         Int      @id @default(autoincrement())
+  questionId Int      @map("question")
+  text       String   @db.VarChar(255)
+  isCorrect  Boolean  @default(false) @map("is_correct")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  question    Question     @relation(fields: [questionId], references: [id])
+  testAnswers TestAnswer[]
+
+  @@map("question_options")
+}
+
+model Test {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(255)
+  description String   @db.VarChar(255)
+  totalMarks  Int      @map("total_marks")
+  passMarks   Int      @map("pass_marks")
+  duration    Int
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  testQuestions TestQuestion[]
+  testAttempts  TestAttempt[]
+  testResults   TestResult[]
+
+  @@map("tests")
+}
+
+model TestQuestion {
+  id         Int      @id @default(autoincrement())
+  questionId Int      @map("question")
+  testId     Int      @map("test")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  question Question @relation(fields: [questionId], references: [id])
+  test     Test     @relation(fields: [testId], references: [id])
+
+  @@map("test_questions")
+}
+
+model TestAttempt {
+  id         Int               @id @default(autoincrement())
+  testId     Int               @map("test")
+  userId     Int               @map("user")
+  startTime  DateTime          @map("start_time")
+  endTime    DateTime          @map("end_time")
+  totalScore Decimal?          @map("total_score") @db.Decimal(5, 2)
+  passed     Boolean           @default(false)
+  status     TestAttemptStatus @default(not_started)
+  createdAt  DateTime          @default(now()) @map("created_at")
+  updatedAt  DateTime          @updatedAt @map("updated_at")
+
+  test        Test         @relation(fields: [testId], references: [id])
+  user        User         @relation(fields: [userId], references: [id])
+  testAnswers TestAnswer[]
+  testResults TestResult[]
+
+  @@map("test_attempts")
+}
+
+enum TestAttemptStatus {
+  not_started
+  in_progress
+  submitted
+  graded
+}
+
+model TestAnswer {
+  id         Int      @id @default(autoincrement())
+  attemptId  Int      @map("attempt")
+  questionId Int      @map("question")
+  optionId   Int      @map("option")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  attempt  TestAttempt    @relation(fields: [attemptId], references: [id])
+  question Question       @relation(fields: [questionId], references: [id])
+  option   QuestionOption @relation(fields: [optionId], references: [id])
+
+  @@map("test_answers")
+}
+
+model TestResult {
+  id         Int      @id @default(autoincrement())
+  attemptId  Int      @map("attempt")
+  userId     Int      @map("user")
+  testId     Int      @map("test")
+  totalScore Decimal  @map("total_score") @db.Decimal(5, 2)
+  passed     Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  attempt TestAttempt @relation(fields: [attemptId], references: [id])
+  user    User        @relation(fields: [userId], references: [id])
+  test    Test        @relation(fields: [testId], references: [id])
+
+  @@map("test_results")
+}
+
+model UserActivity {
+  id           Int      @id @default(autoincrement())
+  activityType String   @map("activity_type") @db.Text
+  description  String   @db.Text
+  userId       Int      @map("user")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("user_activities")
+}
+
+model Transaction {
+  id             Int      @id @default(autoincrement())
+  subscriptionId Int      @map("subscription")
+  userId         Int      @map("user")
+  paid           Boolean  @default(true)
+  method         String   @db.VarChar(255)
+  refId          String   @map("ref_id") @db.VarChar(255)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  subscription SubscriptionPlan @relation(fields: [subscriptionId], references: [id])
+  user         User             @relation(fields: [userId], references: [id])
+
+  @@map("transactions")
+}
+
+model Bookmark {
+  id         Int      @id @default(autoincrement())
+  pageNumber Int      @default(1) @map("page_number")
+  pdfId      Int      @map("pdf")
+  note       String   @db.VarChar(255)
+  userId     Int      @map("user")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  pdf  PdfFile @relation(fields: [pdfId], references: [id])
+  user User    @relation(fields: [userId], references: [id])
+
+  @@map("bookmarks")
+}
+
+model UserNotification {
+  id        Int      @id @default(autoincrement())
+  title     String   @db.VarChar(255)
+  message   String   @db.Text
+  userId    Int      @map("user")
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("user_notifications")
+}
+
+model SystemSetting {
+  id           Int      @id @default(autoincrement())
+  settingKey   String   @map("setting_key") @db.VarChar(255)
+  settingValue String   @map("setting_value") @db.VarChar(255)
+  description  String   @db.Text
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+
+model Rating {
+  id        Int      @id @default(autoincrement())
+  pdfId     Int      @map("pdf")
+  rating    Decimal  @db.Decimal(2, 1)
+  comment   String   @db.VarChar(255)
+  userId    Int      @map("user")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  pdf  PdfFile @relation(fields: [pdfId], references: [id])
+  user User    @relation(fields: [userId], references: [id])
+
+  @@map("ratings")
+}
+
+model Language {
+  id           Int      @id @default(autoincrement())
+  languageCode String   @unique @map("language_code") @db.VarChar(10)
+  languageName String   @map("language_name") @db.VarChar(255)
+  nativeName   String   @map("native_name") @db.VarChar(255)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  users    User[]
+  pdfFiles PdfFile[]
+
+  @@map("languages")
+}
+model PrivacyPolicy {
+  id        Int      @id @default(autoincrement())
+  version   String   @db.VarChar(50)
+  content   String   @db.Text
+  isActive  Boolean  @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  acceptances PrivacyPolicyAcceptance[]
+
+  @@unique([version])
+  @@map("privacy_policies")
+}
+
+model PrivacyPolicyAcceptance {
+  id               Int           @id @default(autoincrement())
+  userId           Int           @map("user_id")
+  privacyPolicyId  Int           @map("privacy_policy_id")
+  acceptedAt       DateTime      @default(now()) @map("accepted_at")
+  ipAddress        String?       @map("ip_address") @db.VarChar(45)
+  userAgent        String?       @map("user_agent") @db.Text
+  
+  user          User          @relation(fields: [userId], references: [id])
+  privacyPolicy PrivacyPolicy @relation(fields: [privacyPolicyId], references: [id])
+
+  @@map("privacy_policy_acceptances")
+}
+
+
+model TermsOfService {
+  id        Int      @id @default(autoincrement())
+  version   String   @db.VarChar(50)
+  content   String   @db.Text
+  isActive  Boolean  @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  acceptances TermsOfServiceAcceptance[]
+
+  @@unique([version])
+  @@map("terms_of_service")
+}
+
+model TermsOfServiceAcceptance {
+  id                 Int             @id @default(autoincrement())
+  userId             Int             @map("user_id")
+  termsOfServiceId   Int             @map("terms_of_service_id")
+  acceptedAt         DateTime        @default(now()) @map("accepted_at")
+  ipAddress          String?         @map("ip_address") @db.VarChar(45)
+  userAgent          String?         @map("user_agent") @db.Text
+  
+  user           User           @relation(fields: [userId], references: [id])
+  termsOfService TermsOfService @relation(fields: [termsOfServiceId], references: [id])
+
+  @@map("terms_of_service_acceptances")
+}
+
+enum DataDeletionStatus {
+  pending
+  confirmed
+  processing
+  completed
+  cancelled
+}
+
+model AppStoreCompliance {
+  id                     Int      @id @default(autoincrement())
+  privacyPolicyVersion   String   @map("privacy_policy_version") @db.VarChar(50)
+  termsOfServiceVersion String   @map("terms_of_service_version") @db.VarChar(50)
+  minimumAppVersion      String   @map("minimum_app_version") @db.VarChar(20)
+  requiresReacceptance   Boolean  @default(false) @map("requires_reacceptance")
+  effectiveFrom         DateTime @map("effective_from")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  @@map("app_store_compliance")
+}

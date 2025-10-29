@@ -1,0 +1,24 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <form action="" method="POST">
+        <input type="date" name="" id="date" >
+        <button>Save</button>
+    </form>
+</head>
+<body>
+
+    
+</body>
+
+<script>
+    const date= document.getElementById("date")
+    date.addEventListener("input", (e)=>{
+        e.preventDefault()
+        console.log(e.target.value)
+
+    })
+</script>
+</html>
